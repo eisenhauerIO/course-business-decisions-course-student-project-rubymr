@@ -1,389 +1,418 @@
-"""Auxiliary functions for plotting which are used in the main notebook."""
+"""Figures for the notebook."""
 
 import matplotlib.pyplot as plt
-import pandas as pd
+import numpy as np
+from matplotlib.patches import FancyBboxPatch
+
+BLUE = "#2b6cb0"
+ORANGE = "#dd6b20"
+GREY = "#718096"
 
 
-def plot_RDD_curve(df, running_variable, outcome, cutoff):
-    """Plot RDD curves.
-
-    Function splits dataset into treated and untreated group based on running variable
-    and plots outcome (group below cutoff is treated, group above cutoff is untreated).
-
-    Args:
-    -------
-        df(DataFrame): Dataframe containing the data to be plotted.
-        running_variable(column): DataFrame column name of the running variable.
-        outome(column): DataFrame column name of the outcome variable.
-        cutoff(numeric): Value of cutoff.
-
-    Returns:
-    ---------
-        matplotlib.pyplpt.plot
-    """
-    plt.grid(True)
-    df_treat = df[df[running_variable] < cutoff]
-    df_untreat = df[df[running_variable] >= cutoff]
-    plt.plot(df_treat[outcome])
-    plt.plot(df_untreat[outcome])
-
-    return
-
-
-def plot_RDD_curve_colored(df, running_variable, outcome, cutoff, color):
-    """Plot RDD curves.
-
-    Function splits dataset into treated and untreated group based on running variable
-    and plots outcome (group below cutoff is treated, group above cutoff is untreated).
-
-    Args:
-    -------
-        df(DataFrame): Dataframe containing the data to be plotted.
-        running_variable(column): DataFrame column name of the running variable.
-        outome(column): DataFrame column name of the outcome variable.
-        cutoff(numeric): Value of cutoff.
-
-    Returns:
-    ---------
-        matplotlib.pyplpt.plot
-
-    """
-    plt.grid(True)
-    df_treat = df[df[running_variable] < cutoff]
-    df_untreat = df[df[running_variable] >= cutoff]
-    plt.plot(df_treat[outcome], color=color, label="_nolegend_")
-    plt.plot(df_untreat[outcome], color=color, label="_nolegend_")
-
-
-def plot_RDD_curve_CI(
-    df, running_variable, outcome, cutoff, lbound, ubound, CI_color, linecolor
-):
-    """Plot RDD curves with confidence intervals.
-
-    Function splits dataset into treated and untreated group based on running variable
-    and plots outcome (group below cutoff is treated, group above cutoff is untreated).
-
-    Args:
-    ------
-        df(DataFrame): Dataframe containing the data to be plotted.
-        running_variable(column): DataFrame column name of the running variable.
-        outome(column): DataFrame column name of the outcome variable.
-        cutoff(numeric): Value of cutoff.
-        lbound(column): Lower bound of confidence interval.
-        ubound(column): Upper bound of confidence interval.
-
-
-    Returns:
-    ----------
-        matplotlib.pyplpt.plot
-
-    """
-    plt.grid(True)
-    df_treat = df[df[running_variable] < cutoff]
-    df_untreat = df[df[running_variable] >= cutoff]
-
-    # Plot confidence Intervals.
-    plt.plot(df_treat[lbound], color=CI_color, alpha=0.3)
-    plt.plot(df_treat[ubound], color=CI_color, alpha=0.3)
-    plt.plot(df_untreat[lbound], color=CI_color, alpha=0.3)
-    plt.plot(df_untreat[ubound], color=CI_color, alpha=0.3)
-    plt.fill_between(
-        df_treat[running_variable],
-        y1=df_treat[lbound],
-        y2=df_treat[ubound],
-        facecolor=CI_color,
-        alpha=0.3,
-    )
-    plt.fill_between(
-        df_untreat[running_variable],
-        y1=df_untreat[lbound],
-        y2=df_untreat[ubound],
-        facecolor=CI_color,
-        alpha=0.3,
-    )
-
-    # Plot estimated lines.
-    plt.plot(df_untreat[outcome], color=linecolor, label="_nolegend_")
-    plt.plot(df_treat[outcome], color=linecolor, label="_nolegend_")
-
-
-def plot_hist_GPA(data):
-    """
-    Plot historgram showing the distribution of students according to distance
-    from fist year cutoff.
-    """
-    plt.xlim(-1.8, 3)
-    plt.ylim(0, 3500)
-    plt.xticks([-1.2, -0.6, 0, 0.6, 1.2, 1.8, 2.4, 3])
-    plt.hist(data["dist_from_cut"], bins=30, color="orange", alpha=0.7)
-    plt.axvline(x=-1.2, color="c", alpha=0.8)
-    plt.axvline(x=1.2, color="c", alpha=0.8)
-    plt.axvline(x=0.6, color="c", alpha=0.3)
-    plt.axvline(x=-0.6, color="c", alpha=0.3)
-    plt.axvline(x=0, color="r")
-    plt.fill_betweenx(y=range(3500), x1=-1.8, x2=-1.2, alpha=0.8, facecolor="c")
-    plt.fill_betweenx(y=range(3500), x1=-1.2, x2=-0.6, alpha=0.3, facecolor="c")
-    plt.fill_betweenx(y=range(3500), x1=1.2, x2=0.6, alpha=0.3, facecolor="c")
-    plt.fill_betweenx(y=range(3500), x1=3, x2=1.2, alpha=0.8, facecolor="c")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Freq.")
-    plt.title("Distribution of student GPAs distance from the cutoff")
-
-
-def plot_covariates(data, descriptive_table, bins):
-    """
-    Plots covariates with bins of size 0.5 grade points.
-    """
-    plt.figure(figsize=(13, 10), dpi=70, facecolor="w", edgecolor="k")
-    plt.subplots_adjust(wspace=0.2, hspace=0.4)
-
-    for idx, var in enumerate(descriptive_table.index):
-        plt.subplot(3, 3, idx + 1)
-        plt.axvline(x=0, color="r")
-        plt.grid(True)
-        plt.plot(
-            data[var].groupby(data["dist_from_cut_med05"]).mean(),
-            "o",
-            color="c",
-            alpha=0.5,
+def _box(ax, xy, text, color):
+    x, y = xy
+    ax.add_patch(
+        FancyBboxPatch(
+            (x - 0.09, y - 0.06),
+            0.18,
+            0.12,
+            boxstyle="round,pad=0.01",
+            facecolor="white",
+            edgecolor=color,
+            linewidth=2,
         )
-        plt.xlabel("Distance from cutoff")
-        plt.ylabel("Mean")
-        plt.title(descriptive_table.iloc[idx, 4])
+    )
+    ax.text(x, y, text, ha="center", va="center", fontsize=10)
 
 
-def plot_figure1(data, bins, pred):
+def _arrow(ax, start, end, style="-", color="black"):
+    ax.annotate(
+        "",
+        xy=end,
+        xytext=start,
+        arrowprops={
+            "arrowstyle": "-|>",
+            "color": color,
+            "linestyle": style,
+            "linewidth": 1.5,
+            "shrinkA": 0,
+            "shrinkB": 0,
+        },
+    )
+
+
+def plot_causal_graph():
+    """Draw the causal graph behind the IV strategy.
+
+    The dashed path is the channel that would violate the exclusion restriction.
     """
-    Plots Figure 1.
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    nodes = {
+        "Z": ((0.1, 0.5), "Nearby college\n(Z = nearc4)", BLUE),
+        "C": ((0.367, 0.5), "Cost of\nattending college", GREY),
+        "D": ((0.633, 0.5), "Years of schooling\n(educ)", BLUE),
+        "Y": ((0.9, 0.5), "Log wage\n(lwage)", BLUE),
+        "U": ((0.767, 0.85), "Ability, motivation,\nfamily background (U)", ORANGE),
+        "L": ((0.5, 0.13), "Local labor market\n(region, SMSA)", ORANGE),
+    }
+    for xy, text, color in nodes.values():
+        _box(ax, xy, text, color)
+    w, h = 0.09, 0.06  # half width and half height of a box
+
+    def side(key, dx=0.0, dy=0.0):
+        x, y = nodes[key][0]
+        return (x + dx, y + dy)
+
+    _arrow(ax, side("Z", w), side("C", -w))
+    _arrow(ax, side("C", w), side("D", -w))
+    _arrow(ax, side("D", w), side("Y", -w))
+    _arrow(ax, side("U", -0.04, -h), side("D", 0.02, h), color=ORANGE)
+    _arrow(ax, side("U", 0.04, -h), side("Y", -0.02, h), color=ORANGE)
+    _arrow(ax, side("Z", 0, -h), side("L", -w, 0), style="--", color=ORANGE)
+    _arrow(ax, side("L", w, 0), side("Y", 0, -h), style="--", color=ORANGE)
+    ax.text(
+        0.5,
+        0.97,
+        "Unobserved U opens a back-door path (OLS is biased). "
+        "The dashed path would violate the exclusion restriction.",
+        ha="center",
+        fontsize=9,
+        color=GREY,
+    )
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
+    plt.show()
+
+
+def plot_educ_distribution(df):
+    """Distribution of years of schooling by college proximity."""
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    bins = np.arange(6, df["educ"].max() + 1)
+    shares = (
+        df.groupby("nearc4")["educ"]
+        .value_counts(normalize=True)
+        .unstack(0)
+        .reindex(bins, fill_value=0)
+    )
+    ax.set_xticks(bins)
+    width = 0.4
+    ax.bar(
+        bins - width / 2, shares[0], width, color=GREY, label="No 4-year college nearby"
+    )
+    ax.bar(
+        bins + width / 2, shares[1], width, color=BLUE, label="4-year college nearby"
+    )
+    for level, name in [(12, "High school"), (16, "College")]:
+        ax.axvline(level, color=ORANGE, linestyle=":", linewidth=1)
+        ax.text(level, ax.get_ylim()[1] * 0.95, name, color=ORANGE, ha="center")
+    ax.set_xlabel("Years of schooling")
+    ax.set_ylabel("Share of group")
+    ax.legend(frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+
+def plot_wage_by_educ(df, min_educ=8):
+    """Mean log wage by years of schooling with 95% confidence intervals."""
+    sub = df[df["educ"] >= min_educ]
+    stats = sub.groupby("educ")["lwage"].agg(["mean", "std", "count"])
+    half_width = 1.96 * stats["std"] / np.sqrt(stats["count"])
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    ax.errorbar(
+        stats.index,
+        stats["mean"],
+        yerr=half_width,
+        fmt="o-",
+        color=BLUE,
+        capsize=3,
+    )
+    for level in (12, 16):
+        ax.axvline(level, color=ORANGE, linestyle=":", linewidth=1)
+    ax.set_xlabel("Years of schooling")
+    ax.set_ylabel("Mean log hourly wage (1976)")
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+
+def plot_coefficients(estimates, title="Estimated return to one year of schooling"):
+    """Point estimates with 95% confidence intervals.
 
     Args:
-    ------
-        data(pd.DataFrame): Dataframe containing the frequency of each bin.
-        bins(list): List of bins.
-        pred(pd.DataFrame): Predicted frequency of each bin.
-
-    Returns:
-    ---------
-        matplotlib.pyplpt.plot
+        estimates (pd.DataFrame): Index = model names; columns 'estimate',
+            'lower', 'upper' and 'type' ('OLS' or 'IV').
+        title (str): Figure title.
     """
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(0, 2100.5)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Frequency count")
-    plt.plot(data.bins, data.freq, "o")
-    plot_RDD_curve(df=pred, running_variable="bins", outcome="prediction", cutoff=0)
-    plt.title("Figure 1. Distribution of Student Grades Relative to their Cutoff")
+    fig, ax = plt.subplots(figsize=(9, 0.6 * len(estimates) + 1.5))
+    y = np.arange(len(estimates))[::-1]
+    colors = [BLUE if t == "OLS" else ORANGE for t in estimates["type"]]
+    ax.hlines(y, estimates["lower"], estimates["upper"], color=colors, linewidth=2)
+    ax.scatter(estimates["estimate"], y, color=colors, zorder=3, s=40)
+    ax.axvline(0, color=GREY, linewidth=0.8)
+    ax.set_yticks(y, estimates.index)
+    ax.set_xlabel("Effect of one additional year of schooling on log wage")
+    ax.set_title(title, loc="left")
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
 
 
-def plot_figure2(data, pred):
-    """
-    Plots Figure 2.
-    """
-    plt.xlim(-1.5, 1.5)
-    plt.plot(data["dist_from_cut_med10"], data["gpalscutoff"], "o")
-    plot_RDD_curve(
-        df=pred, running_variable="dist_from_cut", outcome="prediction", cutoff=0
+def plot_first_stage_by_group(table, xlabel="Parental education quartile"):
+    """Effect of college proximity on schooling by group, with 95% CIs."""
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    x = np.arange(len(table))
+    ax.errorbar(
+        x,
+        table["Coef."],
+        yerr=1.96 * table["Std. err."],
+        fmt="o",
+        color=BLUE,
+        capsize=4,
+        markersize=8,
     )
-    plt.axvline(x=0, color="r")
-    plt.title("Figure 2: Porbation Status at the end of first year")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Probation Status")
+    ax.axhline(0, color=GREY, linewidth=0.8)
+    ax.set_xticks(x, table.index)
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Effect of nearc4 on years of schooling")
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
 
 
-def plot_figure3(inputs_dict, outputs_dict, keys):
-    """Plot results from RD analysis for six subgroups of students in Figure3.
+# --------------------------------------------------------------------------- #
+# Investment analysis (Section 6.3)
+# --------------------------------------------------------------------------- #
+def _thousands(ax, axis="y"):
+    fmt = plt.FuncFormatter(
+        lambda v, _: f"{'-' if v < 0 else ''}${abs(v) / 1000:,.0f}k"
+    )
+    (ax.yaxis if axis == "y" else ax.xaxis).set_major_formatter(fmt)
+
+
+def plot_lifetime_earnings(paths):
+    """Annual earnings by age for high school and college paths.
 
     Args:
-    -------
-        inputs_dict(dict): Dictionary containing all dataframes for each subgroup, used
-        for plotting the bins (dots).
-        outputs_dict(dict): Dictionary containing the results from RD analysis for each
-        subgroup, used for plotting the lines.
-        keys(list): List of keys of the dictionaries, both dictionaries must have the
-        same keys.
-
-    Returns:
-    ----------
-        matplotlib.pyplpt.plot: Figure 3 from the paper (figure consists of 6 subplots,
-        one for each subgroup of students)
+        paths (dict): Label -> pd.Series of annual earnings indexed by age.
+            The first entry is drawn in grey (high-school benchmark).
     """
-    # Frame for entire figure.
-    plt.figure(figsize=(10, 13), dpi=70, facecolor="w", edgecolor="k")
-    plt.subplots_adjust(wspace=0.4, hspace=0.4)
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    colors = [GREY, BLUE, ORANGE, "#2f855a"]
+    for (label, series), color in zip(paths.items(), colors, strict=False):
+        ax.plot(series.index, series, label=label, color=color, linewidth=2)
+    ax.axvspan(18, 22, color=GREY, alpha=0.12)
+    ax.text(
+        20, ax.get_ylim()[1] * 0.95, "College\n(no earnings)", ha="center", va="top"
+    )
+    _thousands(ax)
+    ax.set_xlabel("Age")
+    ax.set_ylabel("Annual earnings (2025 dollars)")
+    ax.legend(frameon=False, loc="lower right")
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
 
-    # Remove dataframe 'All' because I only want to plot the results for the
-    # subgroups of students.
-    keys = keys.copy()
-    keys.remove("All")
 
-    # Create plots for all subgroups.
-    for idx, key in enumerate(keys):
-        # Define position of subplot.
-        plt.subplot(3, 2, idx + 1)
-        # Create frame for subplot.
-        plt.xlim(-1.5, 1.5)
-        plt.ylim(0, 0.22)
-        plt.axvline(x=0, color="r")
-        plt.xlabel("First year GPA minus probation cutoff")
-        plt.ylabel("Left university voluntarily")
-        # Calculate bin means.
-        bin_means = (
-            inputs_dict[key]
-            .left_school.groupby(inputs_dict[key]["dist_from_cut_med10"])
-            .mean()
+def plot_cumulative_cash_flow(series):
+    """Cumulative discounted incremental cash flow of college by age.
+
+    Args:
+        series (dict): Label -> pd.Series indexed by age.
+    """
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    colors = [BLUE, ORANGE, "#2f855a", GREY]
+    for (label, s), color in zip(series.items(), colors, strict=False):
+        ax.plot(s.index, s, label=label, color=color, linewidth=2)
+        positive = s[s >= 0]
+        if len(positive):
+            ax.scatter(positive.index[0], 0, color=color, zorder=3, s=40)
+    ax.axhline(0, color="black", linewidth=0.8)
+    _thousands(ax)
+    ax.set_xlabel("Age")
+    ax.set_ylabel("Cumulative discounted cash flow")
+    ax.legend(frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+
+def plot_npv_heatmap(grid, markers=None):
+    """Heatmap of the NPV over returns to schooling and discount rates.
+
+    Args:
+        grid (pd.DataFrame): NPV values, index = beta, columns = discount rates.
+        markers (dict): Optional label -> beta, drawn as horizontal lines.
+    """
+    from matplotlib.colors import TwoSlopeNorm
+
+    values = grid.to_numpy() / 1000
+    fig, ax = plt.subplots(figsize=(10, 6))
+    limit = np.abs(values).max()
+    image = ax.imshow(
+        values,
+        cmap="RdBu",
+        norm=TwoSlopeNorm(vcenter=0, vmin=-limit, vmax=limit),
+        aspect="auto",
+        origin="lower",
+    )
+    for i in range(values.shape[0]):
+        for j in range(values.shape[1]):
+            ax.text(j, i, f"{values[i, j]:,.0f}", ha="center", va="center", fontsize=8)
+    ax.set_xticks(range(len(grid.columns)), [f"{r:.0%}" for r in grid.columns])
+    ax.set_yticks(range(len(grid.index)), [f"{b:.3f}" for b in grid.index])
+    for label, beta in (markers or {}).items():
+        position = np.interp(beta, grid.index, range(len(grid.index)))
+        ax.axhline(position, color="black", linestyle="--", linewidth=1)
+        ax.text(
+            -0.4,
+            position,
+            label,
+            va="center",
+            fontsize=9,
+            bbox={"facecolor": "white", "edgecolor": "black", "pad": 2},
         )
-        bin_means = pd.Series.to_frame(bin_means)
-        # Plot subplot.
-        plt.plot(list(bin_means.index), list(bin_means.left_school), "o")
-        plot_RDD_curve(
-            df=outputs_dict[key],
-            running_variable="dist_from_cut",
-            outcome="prediction",
-            cutoff=0,
+    ax.set_xlabel("Real discount rate")
+    ax.set_ylabel("Return to one year of schooling (beta)")
+    fig.colorbar(image, ax=ax, label="NPV of college (thousand dollars)")
+    plt.show()
+
+
+def plot_break_even_tuition(betas, curves, tuition_levels, markers=None):
+    """Break-even annual tuition as a function of the return to schooling.
+
+    Args:
+        betas (np.ndarray): Grid of returns to schooling.
+        curves (dict): Label (e.g. discount rate) -> break-even tuition on the grid.
+        tuition_levels (dict): Label -> actual tuition level (horizontal lines).
+        markers (dict): Optional label -> beta (vertical lines).
+    """
+    fig, ax = plt.subplots(figsize=(9, 5))
+    colors = [BLUE, ORANGE, "#2f855a"]
+    for (label, values), color in zip(curves.items(), colors, strict=False):
+        ax.plot(betas, values, label=label, color=color, linewidth=2)
+    for label, level in tuition_levels.items():
+        ax.axhline(level, color=GREY, linestyle=":", linewidth=1)
+        ax.text(betas[0], level, f" {label}", va="bottom", fontsize=8, color=GREY)
+    for label, beta in (markers or {}).items():
+        ax.axvline(beta, color="black", linestyle="--", linewidth=1)
+        ax.text(beta, ax.get_ylim()[1], label, ha="center", va="bottom", fontsize=9)
+    ax.axhline(0, color="black", linewidth=0.8)
+    _thousands(ax)
+    ax.set_xlabel("Return to one year of schooling (beta)")
+    ax.set_ylabel("Break-even annual tuition")
+    ax.legend(frameon=False, loc="upper left", title="Discount rate")
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+
+def plot_monte_carlo(simulations):
+    """Distribution of simulated NPVs.
+
+    Args:
+        simulations (dict): Label -> pd.DataFrame with column 'npv'.
+    """
+    fig, ax = plt.subplots(figsize=(9, 4.5))
+    colors = [BLUE, ORANGE]
+    all_values = np.concatenate([s["npv"].to_numpy() for s in simulations.values()])
+    bins = np.linspace(
+        np.percentile(all_values, 0.5), np.percentile(all_values, 99.5), 80
+    )
+    for (label, sim), color in zip(simulations.items(), colors, strict=False):
+        share = (sim["npv"] < 0).mean()
+        ax.hist(
+            sim["npv"],
+            bins=bins,
+            alpha=0.55,
+            color=color,
+            label=f"{label} (P[NPV < 0] = {share:.0%})",
         )
-        plt.title(key)
+    ax.axvline(0, color="black", linewidth=1)
+    _thousands(ax, axis="x")
+    ax.set_xlabel("Simulated NPV of college")
+    ax.set_ylabel("Number of draws")
+    ax.legend(frameon=False)
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
 
 
-def plot_figure4(data, pred):
+def plot_sheepskin_profile(df, models, min_educ=8):
+    """Mean log wage by schooling with fitted linear and threshold models.
+
+    Model predictions are evaluated at the sample means of all regressors
+    other than schooling and the threshold indicators.
+
+    Args:
+        df (pd.DataFrame): Data.
+        models (dict): Label -> fitted statsmodels result whose regressors are
+            built from 'educ', 'hs_complete' and 'college' plus controls.
+        min_educ (int): Smallest years of schooling shown.
     """
-    Plots Figure 4.
+    sub = df[df["educ"] >= min_educ]
+    stats = sub.groupby("educ")["lwage"].agg(["mean", "std", "count"])
+    fig, ax = plt.subplots(figsize=(9, 5))
+    ax.errorbar(
+        stats.index,
+        stats["mean"],
+        yerr=1.96 * stats["std"] / np.sqrt(stats["count"]),
+        fmt="o",
+        color=GREY,
+        capsize=3,
+        label="Actual mean (95% CI)",
+    )
+    grid = np.arange(min_educ, df["educ"].max() + 1)
+    colors = [BLUE, ORANGE]
+    for (label, model), color in zip(models.items(), colors, strict=False):
+        names = model.params.index
+        means = df[names.drop("const")].mean()
+        rows = []
+        for e in grid:
+            x = means.copy()
+            x["educ"] = e
+            if "hs_complete" in x:
+                x["hs_complete"] = float(e >= 12)
+            if "college" in x:
+                x["college"] = float(e >= 16)
+            rows.append(model.params["const"] + (model.params.drop("const") * x).sum())
+        ax.step(grid, rows, where="post", color=color, linewidth=2, label=label)
+    for level, name in [(12, "12 years"), (16, "16 years")]:
+        ax.axvline(level, color=ORANGE, linestyle=":", linewidth=1)
+        ax.text(level, ax.get_ylim()[0], f" {name}", color=ORANGE, va="bottom")
+    ax.set_xticks(grid)
+    ax.set_xlabel("Years of schooling")
+    ax.set_ylabel("Log hourly wage (1976)")
+    ax.legend(frameon=False, loc="upper left")
+    ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+
+def plot_npv_tuition_heatmaps(grids):
+    """Side-by-side NPV heatmaps over tuition and discount rate.
+
+    Positive NPVs are green, negative NPVs red.
+
+    Args:
+        grids (dict): Label -> pd.DataFrame (index = discount rates,
+            columns = annual tuition levels).
     """
-    plt.figure(figsize=(8, 5))
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(-1, 1.5)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Subsequent GPA minus Cutoff")
-    plt.plot(data.nextGPA.groupby(data["dist_from_cut_med10"]).mean(), "o")
-    plot_RDD_curve(
-        df=pred, running_variable="dist_from_cut", outcome="prediction", cutoff=0
-    )
-    plt.title("Figure 4 - GPA in the next enrolled term")
+    from matplotlib.colors import TwoSlopeNorm
 
-
-def plot_figure5(data, pred_1, pred_2, pred_3):
-    """
-    Plots Figure 5.
-    """
-    plt.figure(figsize=(8, 5))
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(0, 1)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Has Graduated")
-
-    plt.plot(
-        data.gradin4.groupby(data["dist_from_cut_med10"]).mean(),
-        "o",
-        color="k",
-        label="Within 4 years",
-    )
-    plot_RDD_curve_colored(
-        df=pred_1,
-        running_variable="dist_from_cut",
-        outcome="prediction",
-        cutoff=0,
-        color="k",
-    )
-
-    plt.plot(
-        data.gradin5.groupby(data["dist_from_cut_med10"]).mean(),
-        "x",
-        color="C0",
-        label="Within 5 years",
-    )
-    plot_RDD_curve_colored(
-        df=pred_2,
-        running_variable="dist_from_cut",
-        outcome="prediction",
-        cutoff=0,
-        color="C0",
-    )
-
-    plt.plot(
-        data.gradin6.groupby(data["dist_from_cut_med10"]).mean(),
-        "^",
-        color="g",
-        label="Within 6 years",
-    )
-    plot_RDD_curve_colored(
-        df=pred_3,
-        running_variable="dist_from_cut",
-        outcome="prediction",
-        cutoff=0,
-        color="g",
-    )
-
-    plt.legend()
-    plt.title("Figure 5 - Graduation Rates")
-
-
-def plot_figure4_with_CI(data, pred):
-    """
-    Plots Figure 4 with confidence intervals.
-    """
-    plt.figure(figsize=(8, 6))
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(-0.5, 1.2)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Subsequent GPA minus Cutoff")
-    plt.plot(data.nextGPA.groupby(data["dist_from_cut_med10"]).mean(), "o")
-    plot_RDD_curve_CI(
-        df=pred,
-        running_variable="dist_from_cut",
-        outcome="prediction",
-        cutoff=0,
-        lbound="lower_bound",
-        ubound="upper_bound",
-        CI_color="c",
-        linecolor="orange",
-    )
-
-    plt.title("GPA in the next enrolled term with CI")
-
-
-def plot_figure_credits_year2(data, pred):
-    plt.figure(figsize=(8, 5))
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(2.5, 5)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Total credits in year 2")
-    plt.plot(data.total_credits_year2.groupby(data["dist_from_cut_med10"]).mean(), "o")
-    plot_RDD_curve(
-        df=pred, running_variable="dist_from_cut", outcome="prediction", cutoff=0
-    )
-    plt.title("Total credits in Second Year")
-
-
-def plot_left_school_all(data, pred):
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(0, 0.22)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Left university voluntarily")
-
-    bin_means = data.left_school.groupby(data["dist_from_cut_med10"]).mean()
-    bin_means = pd.Series.to_frame(bin_means)
-    plt.plot(list(bin_means.index), list(bin_means.left_school), "o")
-
-    plot_RDD_curve(
-        df=pred, running_variable="dist_from_cut", outcome="prediction", cutoff=0
-    )
-    plt.title("Left university voluntarily")
-
-
-def plot_nextCGPA(data, pred):
-    plt.figure(figsize=(8, 5))
-    plt.xlim(-1.5, 1.5)
-    plt.ylim(-1, 1.5)
-    plt.axvline(x=0, color="r")
-    plt.xlabel("First year GPA minus probation cutoff")
-    plt.ylabel("Subsequent CGPA minus cutoff")
-    plt.plot(data.nextCGPA.groupby(data["dist_from_cut_med10"]).mean(), "o")
-    plot_RDD_curve(
-        df=pred, running_variable="dist_from_cut", outcome="prediction", cutoff=0
-    )
-    plt.title("CGPA in the next enrolled term")
+    limit = max(np.abs(g.to_numpy()).max() for g in grids.values()) / 1000
+    norm = TwoSlopeNorm(vcenter=0, vmin=-limit, vmax=limit)
+    fig, axes = plt.subplots(1, len(grids), figsize=(13, 5), sharey=True)
+    for ax, (label, grid) in zip(np.atleast_1d(axes), grids.items(), strict=False):
+        values = grid.to_numpy() / 1000
+        image = ax.imshow(
+            values, cmap="RdYlGn", norm=norm, aspect="auto", origin="lower"
+        )
+        for i in range(values.shape[0]):
+            for j in range(values.shape[1]):
+                ax.text(
+                    j, i, f"{values[i, j]:,.0f}", ha="center", va="center", fontsize=7
+                )
+        ax.set_xticks(
+            range(len(grid.columns)),
+            [f"${t / 1000:.0f}k" for t in grid.columns],
+            rotation=45,
+        )
+        ax.set_yticks(range(len(grid.index)), [f"{r:.0%}" for r in grid.index])
+        ax.set_title(label, loc="left")
+        ax.set_xlabel("Annual tuition")
+    np.atleast_1d(axes)[0].set_ylabel("Real discount rate")
+    fig.colorbar(image, ax=axes, label="NPV of college (thousand dollars)", shrink=0.9)
+    plt.show()
